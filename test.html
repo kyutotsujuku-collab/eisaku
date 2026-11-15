@@ -55,6 +55,15 @@ textarea{width:100%;min-height:96px;font:inherit;font-family:"Source Serif 4",Ge
 @media (min-width:600px){.jp{font-size:22px}}
 @media (prefers-reduced-motion:reduce){.bar .fill{transition:none}}
 </style>
+<!-- PWA（アプリ化）ここから：消さない -->
+<link rel="manifest" href="/kyudaitoppa.github.io/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/kyudaitoppa.github.io/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="九大突破塾">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>if("serviceWorker"in navigator){addEventListener("load",function(){navigator.serviceWorker.register("/eisaku/sw.js").then(function(){return navigator.serviceWorker.ready}).then(function(){if(window.caches)caches.open("kts-v1").then(function(c){return c.add(location.pathname)}).catch(function(){})}).catch(function(){})})}</script>
+<!-- PWA ここまで -->
 </head>
 <body>
 <div class="wrap">
