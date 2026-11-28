@@ -135,13 +135,23 @@ $('start').onclick=()=>{queue=pick();if(!queue.length){alert('該当する文が
  $('setup').classList.add('hidden');$('run').classList.remove('hidden');$('ctl').classList.remove('hidden');
  $('list').innerHTML=queue.map((it,k)=>`<div class="card" data-k="${k}"><div class="meta">${it.p==='ronri'?'精講':it.p==='jiyu'?'自由英作文':'例題'} ${it.n}　${it.k}</div><div class="en">${esc(it.e)}</div><div class="jp">${esc(it.j)}</div></div>`).join('');
  showEn(opt.mode!=='recall');showJp(true);mark();window.scrollTo({top:0});
- if(TTS)play();};
+ play();};
 function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 $('quit').onclick=()=>{stop();$('run').classList.add('hidden');$('ctl').classList.add('hidden');$('setup').classList.remove('hidden')};
 function mark(){document.querySelectorAll('.card').forEach(c=>c.classList.toggle('now',+c.dataset.k===i));$('pos').textContent=`${i+1} / ${queue.length}`;$('fill').style.width=((i+1)/queue.length*100)+'%';
  const c=document.querySelector('.card.now');if(c)c.scrollIntoView({block:'center',behavior:'smooth'})}
 $('list').onclick=e=>{const c=e.target.closest('.card');if(!c)return;i=+c.dataset.k;c.classList.add('revealed');mark();speakOnce(()=>{})};
-function speakOnce(done){if(!TTS){done();return}const my=++token;const u=makeUtt(cleanEn(queue[i].e),rate);
+// ---- 音声ファイル（audio/<id>.mp3、AI音声）を優先し、無ければ端末の読み上げ ----
+const player=new Audio();player.preload='auto';let audioOk=true;
+function playFile(id,rate,onend,onfail){if(!audioOk){onfail();return}
+ let failed=false;const fail=()=>{if(failed)return;failed=true;onfail()};
+ player.onended=()=>{onend&&onend()};player.onerror=fail;
+ player.src='audio/'+encodeURIComponent(id)+'.mp3';player.playbackRate=rate||1;
+ const p=player.play();if(p&&p.catch)p.catch(fail)}
+function stopFile(){try{player.pause();player.onended=null;player.onerror=null;player.removeAttribute('src');player.load()}catch(e){}}
+function speakOnce(done){const my=++token;stopFile();if(TTS)TTS.cancel();
+ playFile(queue[i].id,rate,()=>{if(my===token)done()},()=>{if(my!==token)return;speakTTS(done,my)})}
+function speakTTS(done,my){if(!TTS){done();return}const u=makeUtt(cleanEn(queue[i].e),rate);
  u.onend=()=>{if(my===token)done()};u.onerror=()=>{if(my===token)done()};speakUtt(u)}
 function gapFor(){const n=cleanEn(queue[i].e).split(' ').length;return Math.min(12000,Math.max(1500,n*420/rate))}
 function step(){if(!playing)return;const c=document.querySelector('.card.now');
@@ -152,12 +162,12 @@ function step(){if(!playing)return;const c=document.querySelector('.card.now');
   if(repeat){timer=setTimeout(()=>{if(!playing)return;speakOnce(after)},opt.mode==='shadow'?gapFor():500)} else after()});}
 function advance(){if(!playing)return;if(i<queue.length-1){i++;mark();step()}else{stop()}}
 function play(){playing=true;$('play').textContent='❚❚ 停止';mark();step()}
-function stop(){playing=false;clearTimeout(timer);token++;if(TTS)TTS.cancel();$('play').textContent='▶︎ 再生'}
+function stop(){playing=false;clearTimeout(timer);token++;stopFile();if(TTS)TTS.cancel();$('play').textContent='▶︎ 再生'}
 $('play').onclick=()=>playing?stop():play();
 $('next').onclick=()=>{const was=playing;stop();if(i<queue.length-1)i++;mark();if(was)play()};
 $('prev').onclick=()=>{const was=playing;stop();if(i>0)i--;mark();if(was)play()};
 $('again').onclick=()=>{const was=playing;stop();mark();if(was)play();else{document.querySelector('.card.now')?.classList.add('revealed');speakOnce(()=>{})}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)stop()});
-if(!TTS){$('start').onclick=()=>alert('このブラウザは読み上げに対応していません。iPhoneはSafari、AndroidはChromeで開いてください。')}
+
 </script>
 </body></html>

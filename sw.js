@@ -26,6 +26,8 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
   if (!url.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
+  // 音声（mp3）と Range 要求は Service Worker を通さない（206 応答は保存できず、iPhone で再生が失敗するため）
+  if (req.headers.has('range') || /\.(mp3|m4a|wav|ogg)$/i.test(url.pathname)) return;
   const isPage = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html');
   if (isPage) {
     e.respondWith((async () => {
