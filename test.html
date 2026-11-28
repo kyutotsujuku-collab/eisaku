@@ -83,10 +83,7 @@ textarea{width:100%;min-height:96px;font:inherit;font-family:"Source Serif 4",Ge
  <div class="seg" id="loop"><button data-v="off" aria-pressed="true">1回だけ</button><button data-v="on">○になるまで出し直す</button></div>
  <h2>音声</h2>
  <div class="seg" id="speak"><button data-v="on" aria-pressed="true">答え表示時に読み上げ</button><button data-v="off">ボタンを押したときだけ</button></div>
- <h2>声</h2>
- <div class="field"><select id="voiceSel" style="font:inherit;font-size:15px;padding:8px;border:1px solid var(--rule);border-radius:8px;background:var(--soft);color:var(--ink);max-width:100%"></select></div>
- <p class="note" style="font-size:12px;color:var(--mute)">★は高品質音声。iPhoneで★が無いときは 設定→アクセシビリティ→読み上げコンテンツ→声→英語 で「Samantha（拡張）」などをダウンロードすると選べます。Androidは「Google テキスト読み上げ」の英語音声。</p>
- <h2>入力</h2>
+  <h2>入力</h2>
  <div class="seg" id="input"><button data-v="type" aria-pressed="true">書いてから答え合わせ</button><button data-v="head">頭の中で作文</button></div>
  <button class="primary" id="start">テストを始める</button>
  <button class="ghost" id="retryWrong" style="margin-top:10px;width:100%">前回×・△だった文だけ</button>
@@ -155,13 +152,14 @@ $('reveal').onclick=()=>{if(listening)rec.stop();const it=queue[i];$('en').textC
 const TTS=window.speechSynthesis;let voiceEn=null;
 function enVoices(){if(!TTS)return[];return TTS.getVoices().filter(v=>/^en([-_]|$)/i.test(v.lang)&&!/ja|jp|japan|kyoko|otoya|o-ren|hattori/i.test(v.name+v.voiceURI))}
 function scoreV(v){let s=0;const n=(v.name+' '+v.voiceURI).toLowerCase();
+ if(/google us english/.test(n))s+=200;
  if(/en[-_]us/i.test(v.lang))s+=30;else if(/en[-_]gb/i.test(v.lang))s+=20;else s+=10;
  if(/enhanced|premium|natural|neural|wavenet/.test(n))s+=40;
  if(/samantha|ava|allison|aria|jenny|guy|zira|google us english|nicky|evan|joelle/.test(n))s+=15;
  if(/compact|eloquence|fred|albert|bad news|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|organ|superstar|trinoids|whisper|wobble|zarvox|junior|kathy|ralph|grandma|grandpa|rocko|shelley|sandy|flo|eddy|reed|novelty/.test(n))s-=50;
  if(v.localService)s+=2;return s}
 function pickVoice(){const vs=enVoices();if(!vs.length){voiceEn=null;return}
- const want=st('voiceURI');voiceEn=(want&&vs.find(v=>v.voiceURI===want))||vs.slice().sort((a,b)=>scoreV(b)-scoreV(a))[0];fillVoiceSel(vs)}
+ voiceEn=vs.slice().sort((a,b)=>scoreV(b)-scoreV(a))[0]}
 function fillVoiceSel(vs){const sel=document.getElementById('voiceSel');if(!sel)return;const cur=voiceEn&&voiceEn.voiceURI;
  sel.innerHTML=vs.slice().sort((a,b)=>scoreV(b)-scoreV(a)).map(v=>`<option value="${v.voiceURI.replace(/"/g,'&quot;')}"${v.voiceURI===cur?' selected':''}>${v.name} (${v.lang})${/enhanced|premium|natural|neural/i.test(v.name+v.voiceURI)?' ★':''}</option>`).join('');
  sel.onchange=()=>{st('voiceURI',sel.value);voiceEn=enVoices().find(v=>v.voiceURI===sel.value)||voiceEn;if(voiceEn){speakUtt(makeUtt('This is a test. How does this voice sound?',1))}}}
