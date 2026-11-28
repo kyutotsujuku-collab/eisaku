@@ -164,13 +164,18 @@ function pickVoice(){const vs=enVoices();if(!vs.length){voiceEn=null;return}
  const want=st('voiceURI');voiceEn=(want&&vs.find(v=>v.voiceURI===want))||vs.slice().sort((a,b)=>scoreV(b)-scoreV(a))[0];fillVoiceSel(vs)}
 function fillVoiceSel(vs){const sel=document.getElementById('voiceSel');if(!sel)return;const cur=voiceEn&&voiceEn.voiceURI;
  sel.innerHTML=vs.slice().sort((a,b)=>scoreV(b)-scoreV(a)).map(v=>`<option value="${v.voiceURI.replace(/"/g,'&quot;')}"${v.voiceURI===cur?' selected':''}>${v.name} (${v.lang})${/enhanced|premium|natural|neural/i.test(v.name+v.voiceURI)?' ★':''}</option>`).join('');
- sel.onchange=()=>{st('voiceURI',sel.value);voiceEn=enVoices().find(v=>v.voiceURI===sel.value)||voiceEn;if(voiceEn){TTS.cancel();const u=new SpeechSynthesisUtterance('This is a test. How does this voice sound?');u.voice=voiceEn;u.lang=voiceEn.lang;TTS.speak(u)}}}
+ sel.onchange=()=>{st('voiceURI',sel.value);voiceEn=enVoices().find(v=>v.voiceURI===sel.value)||voiceEn;if(voiceEn){speakUtt(makeUtt('This is a test. How does this voice sound?',1))}}}
 if(TTS){pickVoice();TTS.onvoiceschanged=pickVoice;TTS.addEventListener&&TTS.addEventListener('voiceschanged',pickVoice)}
-function makeUtt(text,r){if(!voiceEn)pickVoice();const u=new SpeechSynthesisUtterance(text);u.lang=voiceEn?voiceEn.lang:'en-US';if(voiceEn)u.voice=voiceEn;u.rate=r;u.pitch=1;return u}
+function makeUtt(text,r){if(!voiceEn)pickVoice();
+ // iOS/Safariで2回目以降に別の声へ戻る対策：毎回 getVoices() から同じ声を取り直して設定
+ let v=voiceEn;if(v){const fresh=TTS.getVoices().find(x=>x.voiceURI===v.voiceURI);if(fresh)v=fresh}
+ const u=new SpeechSynthesisUtterance(text);u.lang=v?v.lang:'en-US';if(v)u.voice=v;u.rate=r;u.pitch=1;u.volume=1;window._lastUtt=u;return u}
+// cancel() の直後に speak() すると声の指定が無視されることがあるので少し待つ
+function speakUtt(u){if(TTS.speaking||TTS.pending){TTS.cancel();setTimeout(()=>TTS.speak(u),80)}else TTS.speak(u)}
 function cleanEn(t){return t.replace(/【[^】]*】/g,' ').replace(/解答例[（(]\d[）)][^\n]*/g,' ').replace(/\[[^\]]*\]/g,'').replace(/[（(][^）)]*[）)]/g,m=>/[a-zA-Z]/.test(m)?m.slice(1,-1):'').replace(/\s+/g,' ').trim()}
 window.speakText=t=>speak(t,0.95);
-function speak(text,rate){if(!TTS)return;TTS.cancel();const u=makeUtt(cleanEn(text),rate||0.95);
- $('spk').setAttribute('aria-pressed','true');u.onend=u.onerror=()=>{$('spk').setAttribute('aria-pressed','false')};TTS.speak(u)}
+function speak(text,rate){if(!TTS)return;const u=makeUtt(cleanEn(text),rate||0.95);
+ $('spk').setAttribute('aria-pressed','true');u.onend=u.onerror=()=>{$('spk').setAttribute('aria-pressed','false')};speakUtt(u)}
 if(TTS){$('spk').onclick=()=>{if(TTS.speaking){TTS.cancel();$('spk').setAttribute('aria-pressed','false')}else speak(queue[i].e,0.95)};$('spkSlow').onclick=()=>speak(queue[i].e,0.7)}
 else{$('spk').hidden=true;$('spkSlow').hidden=true;$('speak').hidden=true;document.querySelector('h2[data-h=speak]')?.remove()}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,listening=false;

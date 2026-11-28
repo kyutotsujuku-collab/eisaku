@@ -115,9 +115,14 @@ function pickVoice(){const vs=enVoices();if(!vs.length){voiceEn=null;return}
  const want=st('voiceURI');voiceEn=(want&&vs.find(v=>v.voiceURI===want))||vs.slice().sort((a,b)=>scoreV(b)-scoreV(a))[0];fillVoiceSel(vs)}
 function fillVoiceSel(vs){const sel=document.getElementById('voiceSel');if(!sel)return;const cur=voiceEn&&voiceEn.voiceURI;
  sel.innerHTML=vs.slice().sort((a,b)=>scoreV(b)-scoreV(a)).map(v=>`<option value="${v.voiceURI.replace(/"/g,'&quot;')}"${v.voiceURI===cur?' selected':''}>${v.name} (${v.lang})${/enhanced|premium|natural|neural/i.test(v.name+v.voiceURI)?' ★':''}</option>`).join('');
- sel.onchange=()=>{st('voiceURI',sel.value);voiceEn=enVoices().find(v=>v.voiceURI===sel.value)||voiceEn;if(voiceEn){TTS.cancel();const u=new SpeechSynthesisUtterance('This is a test. How does this voice sound?');u.voice=voiceEn;u.lang=voiceEn.lang;TTS.speak(u)}}}
+ sel.onchange=()=>{st('voiceURI',sel.value);voiceEn=enVoices().find(v=>v.voiceURI===sel.value)||voiceEn;if(voiceEn){speakUtt(makeUtt('This is a test. How does this voice sound?',1))}}}
 if(TTS){pickVoice();TTS.onvoiceschanged=pickVoice;TTS.addEventListener&&TTS.addEventListener('voiceschanged',pickVoice)}
-function makeUtt(text,r){if(!voiceEn)pickVoice();const u=new SpeechSynthesisUtterance(text);u.lang=voiceEn?voiceEn.lang:'en-US';if(voiceEn)u.voice=voiceEn;u.rate=r;u.pitch=1;return u}
+function makeUtt(text,r){if(!voiceEn)pickVoice();
+ // iOS/Safariで2回目以降に別の声へ戻る対策：毎回 getVoices() から同じ声を取り直して設定
+ let v=voiceEn;if(v){const fresh=TTS.getVoices().find(x=>x.voiceURI===v.voiceURI);if(fresh)v=fresh}
+ const u=new SpeechSynthesisUtterance(text);u.lang=v?v.lang:'en-US';if(v)u.voice=v;u.rate=r;u.pitch=1;u.volume=1;window._lastUtt=u;return u}
+// cancel() の直後に speak() すると声の指定が無視されることがあるので少し待つ
+function speakUtt(u){if(TTS.speaking||TTS.pending){TTS.cancel();setTimeout(()=>TTS.speak(u),80)}else TTS.speak(u)}
 function cleanEn(t){return t.replace(/【[^】]*】/g,' ').replace(/解答例[（(]\d[）)][^\n]*/g,' ').replace(/^(問\d|\(\d\)|（\d）)[^\n]*$/gm,' ').replace(/\[[^\]]*\]/g,'').replace(/[（(][^）)]*[）)]/g,m=>/[a-zA-Z]/.test(m)?m.slice(1,-1):'').replace(/\s+/g,' ').trim()}
 document.querySelectorAll('.opts button[data-r]').forEach(b=>{b.setAttribute('aria-pressed',parseFloat(b.dataset.r)===rate);b.onclick=()=>{rate=parseFloat(b.dataset.r);st('rd_rate',rate);document.querySelectorAll('.opts button[data-r]').forEach(x=>x.setAttribute('aria-pressed',x===b))}});
 // ---- run ----
@@ -138,8 +143,8 @@ $('quit').onclick=()=>{stop();$('run').classList.add('hidden');$('ctl').classLis
 function mark(){document.querySelectorAll('.card').forEach(c=>c.classList.toggle('now',+c.dataset.k===i));$('pos').textContent=`${i+1} / ${queue.length}`;$('fill').style.width=((i+1)/queue.length*100)+'%';
  const c=document.querySelector('.card.now');if(c)c.scrollIntoView({block:'center',behavior:'smooth'})}
 $('list').onclick=e=>{const c=e.target.closest('.card');if(!c)return;i=+c.dataset.k;c.classList.add('revealed');mark();speakOnce(()=>{})};
-function speakOnce(done){if(!TTS){done();return}TTS.cancel();const my=++token;const u=makeUtt(cleanEn(queue[i].e),rate);
- u.onend=()=>{if(my===token)done()};u.onerror=()=>{if(my===token)done()};TTS.speak(u)}
+function speakOnce(done){if(!TTS){done();return}const my=++token;const u=makeUtt(cleanEn(queue[i].e),rate);
+ u.onend=()=>{if(my===token)done()};u.onerror=()=>{if(my===token)done()};speakUtt(u)}
 function gapFor(){const n=cleanEn(queue[i].e).split(' ').length;return Math.min(12000,Math.max(1500,n*420/rate))}
 function step(){if(!playing)return;const c=document.querySelector('.card.now');
  if(opt.mode==='recall'){ // 日本語を見て自分で言う → 間 → 答え読み上げ
