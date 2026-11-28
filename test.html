@@ -83,6 +83,9 @@ textarea{width:100%;min-height:96px;font:inherit;font-family:"Source Serif 4",Ge
  <div class="seg" id="loop"><button data-v="off" aria-pressed="true">1回だけ</button><button data-v="on">○になるまで出し直す</button></div>
  <h2>音声</h2>
  <div class="seg" id="speak"><button data-v="on" aria-pressed="true">答え表示時に読み上げ</button><button data-v="off">ボタンを押したときだけ</button></div>
+ <h2>声</h2>
+ <div class="field"><select id="voiceSel" style="font:inherit;font-size:15px;padding:8px;border:1px solid var(--rule);border-radius:8px;background:var(--soft);color:var(--ink);max-width:100%"></select></div>
+ <p class="note" style="font-size:12px;color:var(--mute)">★は高品質音声。iPhoneで★が無いときは 設定→アクセシビリティ→読み上げコンテンツ→声→英語 で「Samantha（拡張）」などをダウンロードすると選べます。Androidは「Google テキスト読み上げ」の英語音声。</p>
  <h2>入力</h2>
  <div class="seg" id="input"><button data-v="type" aria-pressed="true">書いてから答え合わせ</button><button data-v="head">頭の中で作文</button></div>
  <button class="primary" id="start">テストを始める</button>
@@ -147,14 +150,26 @@ function show(){if(TTS)TTS.cancel();const it=queue[i];$('pos').textContent=`${i+
  $('meta').textContent=(it.p==='ronri'?`精講 ${it.n}　`:it.p==='jiyu'?`自由英作文 ${it.n}　`:`例題 ${it.n}　`)+it.k;$('jp').textContent=it.j;$('figs').innerHTML=(it.img||[]).map(u=>`<img src="${u}" alt="図表">`).join('');$('mine').style.minHeight=(it.p==='jiyu'&&it.k==='問題')?'200px':'96px';$('mine').value='';$('ansBox').classList.add('hidden');$('reveal').classList.remove('hidden');
  if(opt.input==='type')setTimeout(()=>$('mine').focus(),50);window.scrollTo({top:0})}
 $('reveal').onclick=()=>{if(listening)rec.stop();const it=queue[i];$('en').textContent=it.e;const m=$('mine').value.trim();$('mineEcho').textContent=m?'自分の答え：'+m:'';$('mineEcho').classList.toggle('hidden',!m||opt.input!=='type');$('ansBox').classList.remove('hidden');$('reveal').classList.add('hidden');$('ansBox').scrollIntoView({block:'nearest'});if(opt.speak==='on'&&TTS)speak(it.e,0.95)};
+
+// ---- 声の選択（英語ネイティブ音声を優先、日本語音声は使わない）----
 const TTS=window.speechSynthesis;let voiceEn=null;
-function pickVoice(){if(!TTS)return;const vs=TTS.getVoices();if(!vs.length)return;
- const pref=['Samantha','Google US English','Microsoft Aria','Microsoft Zira','Karen','Daniel','Alex'];
- voiceEn=vs.find(v=>pref.some(p=>v.name.includes(p))&&/^en/.test(v.lang))||vs.find(v=>v.lang==='en-US')||vs.find(v=>/^en/.test(v.lang))||null}
-if(TTS){pickVoice();TTS.onvoiceschanged=pickVoice}
+function enVoices(){if(!TTS)return[];return TTS.getVoices().filter(v=>/^en([-_]|$)/i.test(v.lang)&&!/ja|jp|japan|kyoko|otoya|o-ren|hattori/i.test(v.name+v.voiceURI))}
+function scoreV(v){let s=0;const n=(v.name+' '+v.voiceURI).toLowerCase();
+ if(/en[-_]us/i.test(v.lang))s+=30;else if(/en[-_]gb/i.test(v.lang))s+=20;else s+=10;
+ if(/enhanced|premium|natural|neural|wavenet/.test(n))s+=40;
+ if(/samantha|ava|allison|aria|jenny|guy|zira|google us english|nicky|evan|joelle/.test(n))s+=15;
+ if(/compact|eloquence|fred|albert|bad news|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|organ|superstar|trinoids|whisper|wobble|zarvox|junior|kathy|ralph|grandma|grandpa|rocko|shelley|sandy|flo|eddy|reed|novelty/.test(n))s-=50;
+ if(v.localService)s+=2;return s}
+function pickVoice(){const vs=enVoices();if(!vs.length){voiceEn=null;return}
+ const want=st('voiceURI');voiceEn=(want&&vs.find(v=>v.voiceURI===want))||vs.slice().sort((a,b)=>scoreV(b)-scoreV(a))[0];fillVoiceSel(vs)}
+function fillVoiceSel(vs){const sel=document.getElementById('voiceSel');if(!sel)return;const cur=voiceEn&&voiceEn.voiceURI;
+ sel.innerHTML=vs.slice().sort((a,b)=>scoreV(b)-scoreV(a)).map(v=>`<option value="${v.voiceURI.replace(/"/g,'&quot;')}"${v.voiceURI===cur?' selected':''}>${v.name} (${v.lang})${/enhanced|premium|natural|neural/i.test(v.name+v.voiceURI)?' ★':''}</option>`).join('');
+ sel.onchange=()=>{st('voiceURI',sel.value);voiceEn=enVoices().find(v=>v.voiceURI===sel.value)||voiceEn;if(voiceEn){TTS.cancel();const u=new SpeechSynthesisUtterance('This is a test. How does this voice sound?');u.voice=voiceEn;u.lang=voiceEn.lang;TTS.speak(u)}}}
+if(TTS){pickVoice();TTS.onvoiceschanged=pickVoice;TTS.addEventListener&&TTS.addEventListener('voiceschanged',pickVoice)}
+function makeUtt(text,r){if(!voiceEn)pickVoice();const u=new SpeechSynthesisUtterance(text);u.lang=voiceEn?voiceEn.lang:'en-US';if(voiceEn)u.voice=voiceEn;u.rate=r;u.pitch=1;return u}
 function cleanEn(t){return t.replace(/【[^】]*】/g,' ').replace(/解答例[（(]\d[）)][^\n]*/g,' ').replace(/\[[^\]]*\]/g,'').replace(/[（(][^）)]*[）)]/g,m=>/[a-zA-Z]/.test(m)?m.slice(1,-1):'').replace(/\s+/g,' ').trim()}
 window.speakText=t=>speak(t,0.95);
-function speak(text,rate){if(!TTS)return;TTS.cancel();const u=new SpeechSynthesisUtterance(cleanEn(text));u.lang='en-US';if(voiceEn)u.voice=voiceEn;u.rate=rate||0.95;
+function speak(text,rate){if(!TTS)return;TTS.cancel();const u=makeUtt(cleanEn(text),rate||0.95);
  $('spk').setAttribute('aria-pressed','true');u.onend=u.onerror=()=>{$('spk').setAttribute('aria-pressed','false')};TTS.speak(u)}
 if(TTS){$('spk').onclick=()=>{if(TTS.speaking){TTS.cancel();$('spk').setAttribute('aria-pressed','false')}else speak(queue[i].e,0.95)};$('spkSlow').onclick=()=>speak(queue[i].e,0.7)}
 else{$('spk').hidden=true;$('spkSlow').hidden=true;$('speak').hidden=true;document.querySelector('h2[data-h=speak]')?.remove()}
